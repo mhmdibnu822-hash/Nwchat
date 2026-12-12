@@ -1,0 +1,50 @@
+name: Buat APK
+
+on:
+  push:
+  workflow_dispatch:
+
+env:
+  APP_NAME: "NW CHAT"
+  APP_ID: "com.ibnu.nwchat"
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Siapkan proyek Android
+        run: |
+          mkdir -p "$RUNNER_TEMP/app/www"
+          rsync -a --exclude .git --exclude .github ./ "$RUNNER_TEMP/app/www/"
+          cd "$RUNNER_TEMP/app"
+          npm init -y
+          npm install @capacitor/core@8 @capacitor/android@8
+          npm install -D @capacitor/cli@8
+          npx cap init "$APP_NAME" "$APP_ID" --web-dir www
+          npx cap add android
+
+      - name: Izin kamera dan mikrofon
+        run: |
+          M="$RUNNER_TEMP/app/android/app/src/main/AndroidManifest.xml"
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n</manifest>#' "$M"
+
+      - name: Build APK
+        run: |
+          cd "$RUNNER_TEMP/app/android"
+          ./gradlew assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: ${{ runner.temp }}/app/android/app/build/outputs/apk/debug/app-debug.apk
