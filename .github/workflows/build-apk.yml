@@ -1,0 +1,43 @@
+name: Buat APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Siapkan proyek
+        run: |
+          mkdir -p app/www
+          if [ -f "index (1).html" ]; then cp "index (1).html" app/www/index.html; else cp index.html app/www/index.html; fi
+          cd app
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/local-notifications@6
+          echo '{"appId":"com.ibnu.nwchat","appName":"NW CHAT","webDir":"www"}' > capacitor.config.json
+          npx cap add android
+          sed -i 's#</manifest>#<uses-permission android:name="android.permission.RECORD_AUDIO"/><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/><uses-permission android:name="android.permission.CAMERA"/></manifest>#' android/app/src/main/AndroidManifest.xml
+      - name: Pasang ikon
+        run: |
+          RES=app/android/app/src/main/res
+          rm -rf $RES/mipmap-anydpi-v26
+          for x in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            for n in ic_launcher ic_launcher_round; do
+              convert icon.png -resize ${x#*:}x${x#*:} $RES/mipmap-${x%:*}/$n.png
+            done
+          done
+      - name: Bangun APK
+        run: |
+          cd app/android
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NW-CHAT-APK
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
